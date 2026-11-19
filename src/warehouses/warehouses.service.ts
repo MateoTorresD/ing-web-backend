@@ -4,15 +4,19 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Paginated } from '../common/interfaces/paginated.interface';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 import { Warehouse } from './entities/warehouse.entity';
 import { WarehouseResponse } from './interfaces/warehouse-response.interface';
 import { toWarehouseResponse } from './mappers/warehouse-response.mapper';
 
 const PG_UNIQUE_VIOLATION = '23505';
+
+const MAX_PAGE_SIZE = 100;
 
 @Injectable()
 export class WarehousesService {
@@ -41,6 +45,48 @@ export class WarehousesService {
       return toWarehouseResponse(warehouse);
     } catch (error) {
       throw this.toHttpException(error, 'creating warehouse');
+    }
+  }
+
+  async findAll(
+    page: number,
+    limit: number,
+    isActive?: boolean,
+  ): Promise<Paginated<WarehouseResponse>> {
+    try {
+      const safePage = Math.max(page, 1);
+      const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
+
+      const [warehouses, total] = await this.warehousesRepository.findAndCount({
+        where: isActive === undefined ? {} : { isActive },
+        order: { name: 'ASC' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      });
+
+      return {
+        data: warehouses.map(toWarehouseResponse),
+        meta: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          totalPages: Math.ceil(total / safeLimit),
+        },
+      };
+    } catch (error) {
+      throw this.toHttpException(error, 'listing warehouses');
+    }
+  }
+
+  async findOne(uuid: string): Promise<WarehouseResponse> {
+    try {
+      const warehouse = await this.warehousesRepository.findOneBy({ uuid });
+      if (!warehouse) {
+        throw new NotFoundException('Warehouse not found');
+      }
+      return toWarehouseResponse(warehouse);
+    } catch (error) {
+      throw this.toHttpException(error, 'finding warehouse');
     }
   }
 
