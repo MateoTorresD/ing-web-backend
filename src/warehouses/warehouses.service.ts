@@ -127,6 +127,28 @@ export class WarehousesService {
     }
   }
 
+  /** Activates or deactivates a warehouse. Idempotent: no write if unchanged. */
+  async changeStatus(
+    uuid: string,
+    isActive: boolean,
+  ): Promise<WarehouseResponse> {
+    try {
+      const warehouse = await this.warehousesRepository.findOneBy({ uuid });
+      if (!warehouse) {
+        throw new NotFoundException('Warehouse not found');
+      }
+
+      if (warehouse.isActive !== isActive) {
+        warehouse.isActive = isActive;
+        await this.warehousesRepository.save(warehouse);
+      }
+
+      return toWarehouseResponse(warehouse);
+    } catch (error) {
+      throw this.toHttpException(error, 'changing warehouse status');
+    }
+  }
+
   private toHttpException(error: unknown, context: string): HttpException {
     if (error instanceof HttpException) {
       return error;
