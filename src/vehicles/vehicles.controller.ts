@@ -7,6 +7,7 @@ import {
   ParseBoolPipe,
   ParseIntPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Paginated } from '../common/interfaces/paginated.interface';
 import { RoleName } from '../roles/enums/role-name.enum';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { VehicleResponse } from './interfaces/vehicle-response.interface';
 import { VehiclesService } from './vehicles.service';
 
@@ -42,5 +44,13 @@ export class VehiclesController {
     @Param('uuid', ParseUUIDPipe) uuid: string,
   ): Promise<VehicleResponse> {
     return this.vehiclesService.findOne(uuid);
+  }
+
+  @Patch(':uuid')
+  update(
+    @Param('uuid', ParseUUIDPipe) uuid: string,
+    @Body() dto: UpdateVehicleDto,
+  ): Promise<VehicleResponse> {
+    return this.vehiclesService.update(uuid, dto);
   }
 }
