@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Paginated } from '../common/interfaces/paginated.interface';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
+import { UpdateWarehouseDto } from './dto/update-warehouse.dto';
 import { Warehouse } from './entities/warehouse.entity';
 import { WarehouseResponse } from './interfaces/warehouse-response.interface';
 import { toWarehouseResponse } from './mappers/warehouse-response.mapper';
@@ -87,6 +88,42 @@ export class WarehousesService {
       return toWarehouseResponse(warehouse);
     } catch (error) {
       throw this.toHttpException(error, 'finding warehouse');
+    }
+  }
+
+  async update(
+    uuid: string,
+    dto: UpdateWarehouseDto,
+  ): Promise<WarehouseResponse> {
+    try {
+      const warehouse = await this.warehousesRepository.findOneBy({ uuid });
+      if (!warehouse) {
+        throw new NotFoundException('Warehouse not found');
+      }
+
+      // PartialType lets null through, so required fields ignore it (no change).
+      warehouse.name = dto.name ?? warehouse.name;
+      warehouse.addressLine1 = dto.addressLine1 ?? warehouse.addressLine1;
+      warehouse.city = dto.city ?? warehouse.city;
+      warehouse.state = dto.state ?? warehouse.state;
+
+      // Optional fields: null clears them, undefined leaves them unchanged.
+      if (dto.addressLine2 !== undefined) {
+        warehouse.addressLine2 = dto.addressLine2 ?? null;
+      }
+      if (dto.zipCode !== undefined) warehouse.zipCode = dto.zipCode ?? null;
+
+      // The DTO guarantees both coordinates arrive together (numbers or null).
+      if (dto.latitude !== undefined && dto.longitude !== undefined) {
+        warehouse.latitude = dto.latitude;
+        warehouse.longitude = dto.longitude;
+      }
+
+      await this.warehousesRepository.save(warehouse);
+
+      return toWarehouseResponse(warehouse);
+    } catch (error) {
+      throw this.toHttpException(error, 'updating warehouse');
     }
   }
 
