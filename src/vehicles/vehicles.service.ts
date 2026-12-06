@@ -14,6 +14,7 @@ import { RoleName } from '../roles/enums/role-name.enum';
 import { User } from '../users/entities/user.entity';
 import { Warehouse } from '../warehouses/entities/warehouse.entity';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
+import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { Vehicle } from './entities/vehicle.entity';
 import { VehicleResponse } from './interfaces/vehicle-response.interface';
 import { toVehicleResponse } from './mappers/vehicle-response.mapper';
@@ -114,6 +115,58 @@ export class VehiclesService {
       return toVehicleResponse(vehicle);
     } catch (error) {
       throw this.toHttpException(error, 'finding vehicle');
+    }
+  }
+
+  async update(uuid: string, dto: UpdateVehicleDto): Promise<VehicleResponse> {
+    try {
+      const vehicle = await this.vehiclesRepository.findOneBy({ uuid });
+      if (!vehicle) {
+        throw new NotFoundException('Vehicle not found');
+      }
+
+      // PartialType lets null through, so required fields ignore it (no change).
+      vehicle.name = dto.name ?? vehicle.name;
+      vehicle.plate = dto.plate ?? vehicle.plate;
+      vehicle.capacity = dto.capacity ?? vehicle.capacity;
+
+      // Warehouses are only checked when they change, so a vehicle can still be
+      // edited if its current warehouse was deactivated later.
+      if (
+        dto.departureWarehouseUuid &&
+        dto.departureWarehouseUuid !== vehicle.departureWarehouseUuid
+      ) {
+        await this.assertWarehouseIsActive(
+          dto.departureWarehouseUuid,
+          'Departure',
+        );
+        vehicle.departureWarehouseUuid = dto.departureWarehouseUuid;
+      }
+      if (
+        dto.arrivalWarehouseUuid &&
+        dto.arrivalWarehouseUuid !== vehicle.arrivalWarehouseUuid
+      ) {
+        await this.assertWarehouseIsActive(dto.arrivalWarehouseUuid, 'Arrival');
+        vehicle.arrivalWarehouseUuid = dto.arrivalWarehouseUuid;
+      }
+
+      if (dto.driverUuid === null) {
+        vehicle.driverUuid = null;
+      } else if (dto.driverUuid && dto.driverUuid !== vehicle.driverUuid) {
+        if (!vehicle.isActive) {
+          throw new BadRequestException(
+            'An inactive vehicle cannot have a driver',
+          );
+        }
+        await this.assertDriverIsAvailable(dto.driverUuid, vehicle.uuid);
+        vehicle.driverUuid = dto.driverUuid;
+      }
+
+      await this.vehiclesRepository.save(vehicle);
+
+      return await this.findWithRelations(vehicle.uuid);
+    } catch (error) {
+      throw this.toHttpException(error, 'updating vehicle');
     }
   }
 
