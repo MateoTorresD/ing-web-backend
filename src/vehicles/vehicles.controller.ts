@@ -1,5 +1,17 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  DefaultValuePipe,
+  Get,
+  Param,
+  ParseBoolPipe,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { Paginated } from '../common/interfaces/paginated.interface';
 import { RoleName } from '../roles/enums/role-name.enum';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { VehicleResponse } from './interfaces/vehicle-response.interface';
@@ -13,5 +25,22 @@ export class VehiclesController {
   @Post()
   create(@Body() dto: CreateVehicleDto): Promise<VehicleResponse> {
     return this.vehiclesService.create(dto);
+  }
+
+  @Get()
+  findAll(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query('isActive', new ParseBoolPipe({ optional: true }))
+    isActive?: boolean,
+  ): Promise<Paginated<VehicleResponse>> {
+    return this.vehiclesService.findAll(page, limit, isActive);
+  }
+
+  @Get(':uuid')
+  findOne(
+    @Param('uuid', ParseUUIDPipe) uuid: string,
+  ): Promise<VehicleResponse> {
+    return this.vehiclesService.findOne(uuid);
   }
 }

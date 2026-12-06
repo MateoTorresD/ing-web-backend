@@ -5,9 +5,11 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsRelations, Repository } from 'typeorm';
+import { Paginated } from '../common/interfaces/paginated.interface';
 import { RoleName } from '../roles/enums/role-name.enum';
 import { User } from '../users/entities/user.entity';
 import { Warehouse } from '../warehouses/entities/warehouse.entity';
@@ -17,6 +19,8 @@ import { VehicleResponse } from './interfaces/vehicle-response.interface';
 import { toVehicleResponse } from './mappers/vehicle-response.mapper';
 
 const PG_UNIQUE_VIOLATION = '23505';
+
+const MAX_PAGE_SIZE = 100;
 
 const RESPONSE_RELATIONS: FindOptionsRelations<Vehicle> = {
   departureWarehouse: true,
@@ -64,6 +68,52 @@ export class VehiclesService {
       return await this.findWithRelations(vehicle.uuid);
     } catch (error) {
       throw this.toHttpException(error, 'creating vehicle');
+    }
+  }
+
+  async findAll(
+    page: number,
+    limit: number,
+    isActive?: boolean,
+  ): Promise<Paginated<VehicleResponse>> {
+    try {
+      const safePage = Math.max(page, 1);
+      const safeLimit = Math.min(Math.max(limit, 1), MAX_PAGE_SIZE);
+
+      const [vehicles, total] = await this.vehiclesRepository.findAndCount({
+        where: isActive === undefined ? {} : { isActive },
+        relations: RESPONSE_RELATIONS,
+        order: { plate: 'ASC' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+      });
+
+      return {
+        data: vehicles.map(toVehicleResponse),
+        meta: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          totalPages: Math.ceil(total / safeLimit),
+        },
+      };
+    } catch (error) {
+      throw this.toHttpException(error, 'listing vehicles');
+    }
+  }
+
+  async findOne(uuid: string): Promise<VehicleResponse> {
+    try {
+      const vehicle = await this.vehiclesRepository.findOne({
+        where: { uuid },
+        relations: RESPONSE_RELATIONS,
+      });
+      if (!vehicle) {
+        throw new NotFoundException('Vehicle not found');
+      }
+      return toVehicleResponse(vehicle);
+    } catch (error) {
+      throw this.toHttpException(error, 'finding vehicle');
     }
   }
 
