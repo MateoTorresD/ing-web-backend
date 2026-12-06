@@ -1,0 +1,138 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { FindOptionsRelations, Repository } from 'typeorm';
+import { RoleName } from '../roles/enums/role-name.enum';
+import { User } from '../users/entities/user.entity';
+import { Warehouse } from '../warehouses/entities/warehouse.entity';
+import { CreateVehicleDto } from './dto/create-vehicle.dto';
+import { Vehicle } from './entities/vehicle.entity';
+import { VehicleResponse } from './interfaces/vehicle-response.interface';
+import { toVehicleResponse } from './mappers/vehicle-response.mapper';
+
+const PG_UNIQUE_VIOLATION = '23505';
+
+const RESPONSE_RELATIONS: FindOptionsRelations<Vehicle> = {
+  departureWarehouse: true,
+  arrivalWarehouse: true,
+  driver: { person: true },
+};
+
+@Injectable()
+export class VehiclesService {
+  private readonly logger = new Logger(VehiclesService.name);
+
+  constructor(
+    @InjectRepository(Vehicle)
+    private readonly vehiclesRepository: Repository<Vehicle>,
+    @InjectRepository(Warehouse)
+    private readonly warehousesRepository: Repository<Warehouse>,
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
+  ) {}
+
+  async create(dto: CreateVehicleDto): Promise<VehicleResponse> {
+    try {
+      await this.assertWarehouseIsActive(
+        dto.departureWarehouseUuid,
+        'Departure',
+      );
+      await this.assertWarehouseIsActive(dto.arrivalWarehouseUuid, 'Arrival');
+
+      const driverUuid = dto.driverUuid ?? null;
+      if (driverUuid) {
+        await this.assertDriverIsAvailable(driverUuid);
+      }
+
+      const vehicle = await this.vehiclesRepository.save(
+        this.vehiclesRepository.create({
+          name: dto.name,
+          plate: dto.plate,
+          capacity: dto.capacity,
+          departureWarehouseUuid: dto.departureWarehouseUuid,
+          arrivalWarehouseUuid: dto.arrivalWarehouseUuid,
+          driverUuid,
+        }),
+      );
+
+      return await this.findWithRelations(vehicle.uuid);
+    } catch (error) {
+      throw this.toHttpException(error, 'creating vehicle');
+    }
+  }
+
+  /** The warehouse must exist and be active (400 otherwise, like a bad role). */
+  private async assertWarehouseIsActive(
+    uuid: string,
+    label: 'Departure' | 'Arrival',
+  ): Promise<void> {
+    const warehouse = await this.warehousesRepository.findOneBy({ uuid });
+    if (!warehouse || !warehouse.isActive) {
+      throw new BadRequestException(
+        `${label} warehouse not found or inactive`,
+      );
+    }
+  }
+
+  /**
+   * The driver must exist, be active, have the DRIVER role and not have another
+   * vehicle. `excludeVehicleUuid` skips the vehicle being edited.
+   */
+  private async assertDriverIsAvailable(
+    driverUuid: string,
+    excludeVehicleUuid?: string,
+  ): Promise<void> {
+    const driver = await this.usersRepository.findOne({
+      where: { uuid: driverUuid },
+      relations: { role: true },
+    });
+    if (!driver || !driver.isActive || driver.role.name !== RoleName.DRIVER) {
+      throw new BadRequestException(
+        'Driver not found, inactive or without the driver role',
+      );
+    }
+
+    const assigned = await this.vehiclesRepository.findOneBy({ driverUuid });
+    if (assigned && assigned.uuid !== excludeVehicleUuid) {
+      throw new ConflictException(
+        `This driver is already assigned to vehicle ${assigned.plate}`,
+      );
+    }
+  }
+
+  private async findWithRelations(uuid: string): Promise<VehicleResponse> {
+    const vehicle = await this.vehiclesRepository.findOneOrFail({
+      where: { uuid },
+      relations: RESPONSE_RELATIONS,
+    });
+    return toVehicleResponse(vehicle);
+  }
+
+  private toHttpException(error: unknown, context: string): HttpException {
+    if (error instanceof HttpException) {
+      return error;
+    }
+
+    // Final guarantee: the UNIQUE constraints catch two concurrent requests.
+    const { code, constraint } = error as { code?: string; constraint?: string };
+    if (code === PG_UNIQUE_VIOLATION) {
+      return new ConflictException(
+        constraint === 'uq_vehicles_driver'
+          ? 'This driver is already assigned to another vehicle'
+          : 'Vehicle plate already in use',
+      );
+    }
+
+    this.logger.error(
+      `Unexpected error while ${context}`,
+      error instanceof Error ? error.stack : String(error),
+    );
+    return new InternalServerErrorException();
+  }
+}
