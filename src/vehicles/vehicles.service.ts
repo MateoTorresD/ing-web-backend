@@ -16,6 +16,7 @@ import { Warehouse } from '../warehouses/entities/warehouse.entity';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { Vehicle } from './entities/vehicle.entity';
+import { AvailableDriverResponse } from './interfaces/available-driver-response.interface';
 import { VehicleResponse } from './interfaces/vehicle-response.interface';
 import { toVehicleResponse } from './mappers/vehicle-response.mapper';
 
@@ -100,6 +101,50 @@ export class VehiclesService {
       };
     } catch (error) {
       throw this.toHttpException(error, 'listing vehicles');
+    }
+  }
+
+  /**
+   * Active drivers without a vehicle, for the driver dropdown. When editing a
+   * vehicle, pass its uuid so its current driver stays in the list.
+   */
+  async findAvailableDrivers(
+    includeVehicleUuid?: string,
+  ): Promise<AvailableDriverResponse[]> {
+    try {
+      const query = this.usersRepository
+        .createQueryBuilder('user')
+        .innerJoinAndSelect('user.person', 'person')
+        .innerJoin('user.role', 'role')
+        .leftJoin(Vehicle, 'vehicle', 'vehicle.driverUuid = user.uuid')
+        .where('role.name = :role', { role: RoleName.DRIVER })
+        .andWhere('user.isActive = true');
+
+      if (includeVehicleUuid) {
+        query.andWhere(
+          '(vehicle.uuid IS NULL OR vehicle.uuid = :includeVehicleUuid)',
+          { includeVehicleUuid },
+        );
+      } else {
+        query.andWhere('vehicle.uuid IS NULL');
+      }
+
+      const drivers = await query
+        .orderBy('person.firstName', 'ASC')
+        .addOrderBy('person.lastName', 'ASC')
+        .getMany();
+
+      return drivers.map((driver) => ({
+        uuid: driver.uuid,
+        username: driver.username,
+        person: {
+          firstName: driver.person.firstName,
+          middleName: driver.person.middleName,
+          lastName: driver.person.lastName,
+        },
+      }));
+    } catch (error) {
+      throw this.toHttpException(error, 'listing available drivers');
     }
   }
 

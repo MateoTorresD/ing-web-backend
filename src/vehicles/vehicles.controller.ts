@@ -17,6 +17,7 @@ import { RoleName } from '../roles/enums/role-name.enum';
 import { ChangeVehicleStatusDto } from './dto/change-vehicle-status.dto';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { AvailableDriverResponse } from './interfaces/available-driver-response.interface';
 import { VehicleResponse } from './interfaces/vehicle-response.interface';
 import { VehiclesService } from './vehicles.service';
 
@@ -38,6 +39,15 @@ export class VehiclesController {
     isActive?: boolean,
   ): Promise<Paginated<VehicleResponse>> {
     return this.vehiclesService.findAll(page, limit, isActive);
+  }
+
+  // Declared before ':uuid' so "available-drivers" is not parsed as a uuid.
+  @Get('available-drivers')
+  findAvailableDrivers(
+    @Query('includeVehicleUuid', new ParseUUIDPipe({ optional: true }))
+    includeVehicleUuid?: string,
+  ): Promise<AvailableDriverResponse[]> {
+    return this.vehiclesService.findAvailableDrivers(includeVehicleUuid);
   }
 
   @Get(':uuid')
