@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
 import { WarehousesModule } from './warehouses/warehouses.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { WarehousesModule } from './warehouses/warehouses.module';
     UsersModule,
     RolesModule,
     WarehousesModule,
+    VehiclesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
