@@ -170,6 +170,44 @@ export class VehiclesService {
     }
   }
 
+  /**
+   * Activates or deactivates a vehicle. Idempotent: no write if unchanged.
+   * Deactivating releases the driver; activating requires active warehouses.
+   */
+  async changeStatus(
+    uuid: string,
+    isActive: boolean,
+  ): Promise<VehicleResponse> {
+    try {
+      const vehicle = await this.vehiclesRepository.findOneBy({ uuid });
+      if (!vehicle) {
+        throw new NotFoundException('Vehicle not found');
+      }
+
+      if (vehicle.isActive !== isActive) {
+        if (isActive) {
+          await this.assertWarehouseIsActive(
+            vehicle.departureWarehouseUuid,
+            'Departure',
+          );
+          await this.assertWarehouseIsActive(
+            vehicle.arrivalWarehouseUuid,
+            'Arrival',
+          );
+        } else {
+          vehicle.driverUuid = null;
+        }
+
+        vehicle.isActive = isActive;
+        await this.vehiclesRepository.save(vehicle);
+      }
+
+      return await this.findWithRelations(vehicle.uuid);
+    } catch (error) {
+      throw this.toHttpException(error, 'changing vehicle status');
+    }
+  }
+
   /** The warehouse must exist and be active (400 otherwise, like a bad role). */
   private async assertWarehouseIsActive(
     uuid: string,

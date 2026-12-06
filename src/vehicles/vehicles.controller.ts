@@ -14,6 +14,7 @@ import {
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Paginated } from '../common/interfaces/paginated.interface';
 import { RoleName } from '../roles/enums/role-name.enum';
+import { ChangeVehicleStatusDto } from './dto/change-vehicle-status.dto';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { VehicleResponse } from './interfaces/vehicle-response.interface';
@@ -52,5 +53,13 @@ export class VehiclesController {
     @Body() dto: UpdateVehicleDto,
   ): Promise<VehicleResponse> {
     return this.vehiclesService.update(uuid, dto);
+  }
+
+  @Patch(':uuid/status')
+  changeStatus(
+    @Param('uuid', ParseUUIDPipe) uuid: string,
+    @Body() dto: ChangeVehicleStatusDto,
+  ): Promise<VehicleResponse> {
+    return this.vehiclesService.changeStatus(uuid, dto.isActive);
   }
 }
