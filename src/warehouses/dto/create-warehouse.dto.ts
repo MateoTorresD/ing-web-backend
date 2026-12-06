@@ -11,8 +11,10 @@ import {
 import { Trim } from '../../common/decorators/trim.decorator';
 
 /** Latitude and longitude are optional, but must be sent together. */
-const hasCoordinates = (dto: CreateWarehouseDto): boolean =>
-  dto.latitude !== undefined || dto.longitude !== undefined;
+export const hasCoordinates = (dto: {
+  latitude?: unknown;
+  longitude?: unknown;
+}): boolean => dto.latitude !== undefined || dto.longitude !== undefined;
 
 export class CreateWarehouseDto {
   @Trim()

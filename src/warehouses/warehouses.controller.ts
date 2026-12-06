@@ -7,6 +7,7 @@ import {
   ParseBoolPipe,
   ParseIntPipe,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Paginated } from '../common/interfaces/paginated.interface';
 import { RoleName } from '../roles/enums/role-name.enum';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
+import { UpdateWarehouseDto } from './dto/update-warehouse.dto';
 import { WarehouseResponse } from './interfaces/warehouse-response.interface';
 import { WarehousesService } from './warehouses.service';
 
@@ -42,5 +44,13 @@ export class WarehousesController {
     @Param('uuid', ParseUUIDPipe) uuid: string,
   ): Promise<WarehouseResponse> {
     return this.warehousesService.findOne(uuid);
+  }
+
+  @Patch(':uuid')
+  update(
+    @Param('uuid', ParseUUIDPipe) uuid: string,
+    @Body() dto: UpdateWarehouseDto,
+  ): Promise<WarehouseResponse> {
+    return this.warehousesService.update(uuid, dto);
   }
 }
