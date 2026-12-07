@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Vehicle } from '../vehicles/entities/vehicle.entity';
 import { Paginated } from '../common/interfaces/paginated.interface';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 import { UpdateWarehouseDto } from './dto/update-warehouse.dto';
@@ -26,6 +27,8 @@ export class WarehousesService {
   constructor(
     @InjectRepository(Warehouse)
     private readonly warehousesRepository: Repository<Warehouse>,
+    @InjectRepository(Vehicle)
+    private readonly vehiclesRepository: Repository<Vehicle>,
   ) {}
 
   async create(dto: CreateWarehouseDto): Promise<WarehouseResponse> {
@@ -139,6 +142,10 @@ export class WarehousesService {
       }
 
       if (warehouse.isActive !== isActive) {
+        if (!isActive) {
+          await this.assertHasNoActiveVehicles(uuid);
+        }
+
         warehouse.isActive = isActive;
         await this.warehousesRepository.save(warehouse);
       }
@@ -146,6 +153,22 @@ export class WarehousesService {
       return toWarehouseResponse(warehouse);
     } catch (error) {
       throw this.toHttpException(error, 'changing warehouse status');
+    }
+  }
+
+  /** A warehouse used as departure or arrival by an active vehicle stays active. */
+  private async assertHasNoActiveVehicles(uuid: string): Promise<void> {
+    const activeVehicles = await this.vehiclesRepository.count({
+      where: [
+        { departureWarehouseUuid: uuid, isActive: true },
+        { arrivalWarehouseUuid: uuid, isActive: true },
+      ],
+    });
+
+    if (activeVehicles > 0) {
+      throw new ConflictException(
+        `Cannot deactivate a warehouse with ${activeVehicles} active vehicle(s). Deactivate or reassign them first`,
+      );
     }
   }
 
