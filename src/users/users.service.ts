@@ -14,6 +14,7 @@ import { Paginated } from '../common/interfaces/paginated.interface';
 import { Person } from '../persons/entities/person.entity';
 import { Role } from '../roles/entities/role.entity';
 import { RoleName } from '../roles/enums/role-name.enum';
+import { Vehicle } from '../vehicles/entities/vehicle.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { User } from './entities/user.entity';
@@ -157,6 +158,18 @@ export class UsersService {
             );
           }
 
+          // A driver with a vehicle must be removed from it before changing role.
+          if (
+            user.role.name === RoleName.DRIVER &&
+            role.name !== RoleName.DRIVER
+          ) {
+            await this.assertNotAssignedToVehicle(
+              manager,
+              uuid,
+              'change the role of',
+            );
+          }
+
           user.role = role;
           user.roleUuid = role.uuid;
         }
@@ -191,6 +204,14 @@ export class UsersService {
       }
 
       if (user.isActive !== isActive) {
+        if (!isActive) {
+          await this.assertNotAssignedToVehicle(
+            this.dataSource.manager,
+            uuid,
+            'deactivate',
+          );
+        }
+
         user.isActive = isActive;
         await this.usersRepository.save(user);
       }
@@ -198,6 +219,20 @@ export class UsersService {
       return toUserResponse(user);
     } catch (error) {
       throw this.toHttpException(error, 'changing user status');
+    }
+  }
+
+  /** A driver assigned to a vehicle cannot be deactivated or change role. */
+  private async assertNotAssignedToVehicle(
+    manager: EntityManager,
+    userUuid: string,
+    action: 'deactivate' | 'change the role of',
+  ): Promise<void> {
+    const vehicle = await manager.findOneBy(Vehicle, { driverUuid: userUuid });
+    if (vehicle) {
+      throw new ConflictException(
+        `Cannot ${action} a driver assigned to vehicle ${vehicle.plate}. Remove the driver from the vehicle first`,
+      );
     }
   }
 
