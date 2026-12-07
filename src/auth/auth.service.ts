@@ -12,10 +12,7 @@ import * as argon2 from 'argon2';
 import { Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { toUserResponse } from '../users/mappers/user-response.mapper';
-import { UserResponse } from '../users/interfaces/user-response.interface';
-import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { LoginResponse } from './interfaces/login-response.interface';
 
@@ -25,13 +22,8 @@ export class AuthService {
 
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
-    private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
   ) {}
-
-  register(dto: RegisterDto): Promise<UserResponse> {
-    return this.usersService.create(dto);
-  }
 
   async login(dto: LoginDto): Promise<LoginResponse> {
     try {
