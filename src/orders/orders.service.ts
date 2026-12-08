@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   HttpException,
   Injectable,
   InternalServerErrorException,
@@ -8,10 +9,14 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { Paginated } from '../common/interfaces/paginated.interface';
+import { UpdateOrderDto } from './dto/update-order.dto';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
 import { Order } from './entities/order.entity';
 import { OrderResponse } from './interfaces/order-response.interface';
 import { toOrderResponse } from './mappers/order-response.mapper';
+import { applyOrderUpdate } from './utils/apply-order-update';
+
+const PG_UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class OrdersService {
@@ -56,6 +61,19 @@ export class OrdersService {
     }
   }
 
+  async update(uuid: string, dto: UpdateOrderDto): Promise<OrderResponse> {
+    try {
+      const order = await this.findOrFail(uuid);
+      applyOrderUpdate(order, dto);
+
+      await this.ordersRepository.save(order);
+
+      return toOrderResponse(order);
+    } catch (error) {
+      throw this.toHttpException(error, 'updating order');
+    }
+  }
+
   /** Cancels or reactivates an order. Idempotent: no write if unchanged. */
   async changeStatus(uuid: string, isActive: boolean): Promise<OrderResponse> {
     try {
@@ -83,6 +101,13 @@ export class OrdersService {
   private toHttpException(error: unknown, context: string): HttpException {
     if (error instanceof HttpException) {
       return error;
+    }
+
+    const { code } = error as { code?: string };
+    if (code === PG_UNIQUE_VIOLATION) {
+      return new ConflictException(
+        'Reference already in use for this delivery date',
+      );
     }
 
     this.logger.error(
