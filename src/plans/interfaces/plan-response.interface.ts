@@ -18,6 +18,7 @@ export interface PlanOrderResponse {
   weightKg: number;
   customerName: string | null;
   phone: string | null;
+  notes: string | null;
   latitude: number | null;
   longitude: number | null;
 }
@@ -44,4 +45,19 @@ export interface PlanRouteResponse {
 export interface PlanDetailResponse extends PlanSummaryResponse {
   routes: PlanRouteResponse[];
   unassignedOrders: PlanOrderResponse[];
+}
+
+/** The route of the logged-in driver for one delivery date. */
+export interface MyRouteResponse {
+  planUuid: string;
+  deliveryDate: string;
+  distanceKm: number;
+  loadKg: number;
+  vehicle: {
+    uuid: string;
+    plate: string;
+    name: string;
+    capacity: number;
+  };
+  stops: PlanStopResponse[];
 }

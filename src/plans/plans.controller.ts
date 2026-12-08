@@ -15,8 +15,10 @@ import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user.in
 import { Paginated } from '../common/interfaces/paginated.interface';
 import { RoleName } from '../roles/enums/role-name.enum';
 import { CreatePlanDto } from './dto/create-plan.dto';
+import { MyRouteQueryDto } from './dto/my-route-query.dto';
 import { ListPlansQueryDto } from './dto/list-plans-query.dto';
 import {
+  MyRouteResponse,
   PlanDetailResponse,
   PlanSummaryResponse,
 } from './interfaces/plan-response.interface';
@@ -42,6 +44,16 @@ export class PlansController {
     @Query() query: ListPlansQueryDto,
   ): Promise<Paginated<PlanSummaryResponse>> {
     return this.plansService.findAll(query);
+  }
+
+  /** Declared before ':uuid' so "my-route" is not read as a uuid. */
+  @Get('my-route')
+  @Roles(RoleName.DRIVER)
+  findMyRoute(
+    @Query() query: MyRouteQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<MyRouteResponse> {
+    return this.plansService.findMyRoute(user.uuid, query.deliveryDate);
   }
 
   @Get(':uuid')

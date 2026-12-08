@@ -4,6 +4,7 @@ import { PlanStop } from '../entities/plan-stop.entity';
 import { PlanUnassignedOrder } from '../entities/plan-unassigned-order.entity';
 import { Plan } from '../entities/plan.entity';
 import {
+  MyRouteResponse,
   PlanDetailResponse,
   PlanOrderResponse,
   PlanSummaryResponse,
@@ -19,7 +20,7 @@ export const toPlanSummaryResponse = (plan: Plan): PlanSummaryResponse => ({
   createdAt: plan.createdAt,
 });
 
-const toPlanOrderResponse = (order: Order): PlanOrderResponse => ({
+export const toPlanOrderResponse = (order: Order): PlanOrderResponse => ({
   uuid: order.uuid,
   reference: order.reference,
   address: order.address,
@@ -27,6 +28,7 @@ const toPlanOrderResponse = (order: Order): PlanOrderResponse => ({
   weightKg: order.weightKg,
   customerName: order.customerName,
   phone: order.phone,
+  notes: order.notes,
   latitude: order.latitude,
   longitude: order.longitude,
 });
@@ -59,4 +61,28 @@ export const toPlanDetailResponse = (
       })),
   })),
   unassignedOrders: unassigned.map((item) => toPlanOrderResponse(item.order)),
+});
+
+/** The route must come with its vehicle and the stops with their order. */
+export const toMyRouteResponse = (
+  plan: Plan,
+  route: PlanRoute,
+  stops: PlanStop[],
+): MyRouteResponse => ({
+  planUuid: plan.uuid,
+  deliveryDate: plan.deliveryDate,
+  distanceKm: route.distanceKm,
+  loadKg: route.loadKg,
+  vehicle: {
+    uuid: route.vehicle.uuid,
+    plate: route.vehicle.plate,
+    name: route.vehicle.name,
+    capacity: route.vehicle.capacity,
+  },
+  stops: [...stops]
+    .sort((a, b) => a.position - b.position)
+    .map((stop) => ({
+      position: stop.position,
+      order: toPlanOrderResponse(stop.order),
+    })),
 });

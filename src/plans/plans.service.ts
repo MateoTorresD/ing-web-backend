@@ -23,10 +23,12 @@ import { PlanUnassignedOrder } from './entities/plan-unassigned-order.entity';
 import { Plan } from './entities/plan.entity';
 import { PlanStatus } from './enums/plan-status.enum';
 import {
+  MyRouteResponse,
   PlanDetailResponse,
   PlanSummaryResponse,
 } from './interfaces/plan-response.interface';
 import {
+  toMyRouteResponse,
   toPlanDetailResponse,
   toPlanSummaryResponse,
 } from './mappers/plan-response.mapper';
@@ -154,6 +156,50 @@ export class PlansService implements OnModuleInit {
       return toPlanDetailResponse(plan, routes, stops, unassigned);
     } catch (error) {
       throw this.toHttpException(error, 'finding plan');
+    }
+  }
+
+  /**
+   * Route of the logged-in driver: the one of his vehicle in the latest
+   * finished plan of the date.
+   */
+  async findMyRoute(
+    driverUuid: string,
+    deliveryDate: string,
+  ): Promise<MyRouteResponse> {
+    try {
+      const vehicle = await this.vehiclesRepository.findOneBy({
+        driverUuid,
+        isActive: true,
+      });
+      if (!vehicle) {
+        throw new NotFoundException('You have no vehicle assigned');
+      }
+
+      const plan = await this.plansRepository.findOne({
+        where: { deliveryDate, status: PlanStatus.DONE },
+        order: { createdAt: 'DESC' },
+      });
+      if (!plan) {
+        throw new NotFoundException('There is no plan for this date');
+      }
+
+      const route = await this.routesRepository.findOne({
+        where: { planUuid: plan.uuid, vehicleUuid: vehicle.uuid },
+        relations: { vehicle: true },
+      });
+      if (!route) {
+        throw new NotFoundException('Your vehicle has no route in this plan');
+      }
+
+      const stops = await this.stopsRepository.find({
+        where: { routeUuid: route.uuid },
+        relations: { order: true },
+      });
+
+      return toMyRouteResponse(plan, route, stops);
+    } catch (error) {
+      throw this.toHttpException(error, 'finding driver route');
     }
   }
 
