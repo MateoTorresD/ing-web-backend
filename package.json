@@ -21,6 +21,7 @@
     "typeorm": "typeorm-ts-node-commonjs",
     "db:migration:generate": "npm run typeorm -- migration:generate -d src/db/data-source.ts",
     "db:migration:run": "npm run typeorm -- migration:run -d src/db/data-source.ts",
+    "db:seed-demo": "ts-node-transpile-only src/db/seed-demo-data.ts",
     "db:dev-reset": "ts-node-transpile-only src/db/reset-dev-data.ts",
     "db:migration:revert": "npm run typeorm -- migration:revert -d src/db/data-source.ts"
   },
