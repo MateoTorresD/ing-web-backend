@@ -1,19 +1,16 @@
 import {
-  BadRequestException,
+  Body,
   Controller,
   Post,
   UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RoleName } from '../roles/enums/role-name.enum';
+import { ExcelUpload } from './decorators/excel-upload.decorator';
+import { ImportOrdersDto } from './dto/import-orders.dto';
 import { ExcelPreviewResponse } from './interfaces/excel-preview-response.interface';
+import { ImportOrdersResponse } from './interfaces/import-orders-response.interface';
 import { OrdersImportService } from './orders-import.service';
-
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
-const XLSX_MIME_TYPE =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 @Roles(RoleName.ADMIN, RoleName.PLANNER)
 @Controller('orders/imports')
@@ -21,24 +18,19 @@ export class OrdersImportController {
   constructor(private readonly ordersImportService: OrdersImportService) {}
 
   @Post('preview')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: MAX_FILE_SIZE_BYTES },
-      fileFilter: (_req, file, callback) => {
-        const isXlsx =
-          file.mimetype === XLSX_MIME_TYPE &&
-          file.originalname.toLowerCase().endsWith('.xlsx');
-
-        callback(
-          isXlsx ? null : new BadRequestException('Only .xlsx files are allowed'),
-          isXlsx,
-        );
-      },
-    }),
-  )
+  @ExcelUpload()
   preview(
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<ExcelPreviewResponse> {
     return this.ordersImportService.preview(file);
+  }
+
+  @Post()
+  @ExcelUpload()
+  import(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() dto: ImportOrdersDto,
+  ): Promise<ImportOrdersResponse> {
+    return this.ordersImportService.import(file, dto);
   }
 }
