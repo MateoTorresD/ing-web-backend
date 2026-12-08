@@ -1,4 +1,5 @@
 import { OptimizerInput } from './optimizer.types';
+import { routeDistance } from './route-distance';
 
 /**
  * Working representation used by the algorithms. Orders are referenced by
@@ -17,3 +18,15 @@ export const routeLoad = (
   orderIndexes: number[],
 ): number =>
   orderIndexes.reduce((total, index) => total + input.orders[index].demand, 0);
+
+/** Distance of the route of `input.vehicles[vehicleIndex]` with those orders. */
+export const routeDistanceOf = (
+  input: OptimizerInput,
+  vehicleIndex: number,
+  orderIndexes: number[],
+): number =>
+  routeDistance(
+    input.vehicles[vehicleIndex],
+    orderIndexes.map((index) => input.orders[index].node),
+    input.distances,
+  );
