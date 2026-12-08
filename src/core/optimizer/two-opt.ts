@@ -1,21 +1,8 @@
 import { OptimizerInput } from './optimizer.types';
-import { routeDistance } from './route-distance';
-import { Solution } from './solution';
+import { routeDistanceOf, Solution } from './solution';
 
 // Ignores "improvements" that are only floating point noise.
 const EPSILON = 1e-9;
-
-/** Distance of a route given as order indexes. */
-const distanceOf = (
-  input: OptimizerInput,
-  vehicleIndex: number,
-  route: number[],
-): number =>
-  routeDistance(
-    input.vehicles[vehicleIndex],
-    route.map((index) => input.orders[index].node),
-    input.distances,
-  );
 
 /**
  * 2-opt on one route: reverse a segment of consecutive stops and keep the
@@ -28,7 +15,7 @@ const improveRoute = (
   route: number[],
 ): number[] => {
   let best = [...route];
-  let bestDistance = distanceOf(input, vehicleIndex, best);
+  let bestDistance = routeDistanceOf(input, vehicleIndex, best);
   let improved = true;
 
   while (improved) {
@@ -42,7 +29,7 @@ const improveRoute = (
           ...best.slice(i, j + 1).reverse(),
           ...best.slice(j + 1),
         ];
-        const candidateDistance = distanceOf(input, vehicleIndex, candidate);
+        const candidateDistance = routeDistanceOf(input, vehicleIndex, candidate);
 
         if (candidateDistance < bestDistance - EPSILON) {
           best = candidate;
