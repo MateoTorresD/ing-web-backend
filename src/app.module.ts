@@ -23,6 +23,8 @@ import { PlansModule } from './plans/plans.module';
         username: config.get<string>('POSTGRES_USER'),
         password: config.get<string>('POSTGRES_PASSWORD'),
         database: config.get<string>('POSTGRES_DB'),
+        // Hosted databases (Neon) require an encrypted connection.
+        ssl: config.get<string>('POSTGRES_SSL') === 'true',
         autoLoadEntities: true,
       }),
     }),
