@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module';
 import { RolesModule } from './roles/roles.module';
 import { WarehousesModule } from './warehouses/warehouses.module';
 import { VehiclesModule } from './vehicles/vehicles.module';
+import { OrdersModule } from './orders/orders.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { VehiclesModule } from './vehicles/vehicles.module';
     RolesModule,
     WarehousesModule,
     VehiclesModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
